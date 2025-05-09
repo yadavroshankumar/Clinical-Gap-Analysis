@@ -1,0 +1,81 @@
+flowchart TD
+    subgraph UI["Streamlit UI"]
+        UI_Upload[Document Upload]
+        UI_Chat[Chat Interface]
+        UI_Gap[Gap Analysis]
+        UI_Patient[Patient Data Management]
+    end
+
+    subgraph API["FastAPI Backend"]
+        API_Doc[Document Endpoints]
+        API_Chat[Chat Endpoints]
+        API_Gap[Gap Analysis Endpoints]
+    end
+
+    subgraph Core["Core Components"]
+        DocProcessor[Document Processor]
+        VectorStore[Vector Store]
+        Retrieval[Retrieval Engine]
+        GapAnalyzer[Gap Analysis Module]
+        Citations[Citation Tracker]
+    end
+
+    subgraph LLM["LLM Integration"]
+        Ollama[Ollama Client]
+        RAGChat[RAG Chat Engine]
+    end
+
+    subgraph Storage["Data Storage"]
+        RawData[Raw Documents]
+        ProcessedData[Processed Documents]
+        VectorDB[Vector Database]
+    end
+
+    subgraph External["External Services"]
+        OllamaService[Ollama Service]
+        DeepSeek[DeepSeek-r1 Model]
+    end
+
+    %% UI to API connections
+    UI_Upload --> API_Doc
+    UI_Chat --> API_Chat
+    UI_Gap --> API_Gap
+    UI_Patient --> API_Gap
+
+    %% API to Core connections
+    API_Doc --> DocProcessor
+    API_Chat --> RAGChat
+    API_Gap --> GapAnalyzer
+
+    %% Core components connections
+    DocProcessor --> VectorStore
+    VectorStore --> Retrieval
+    Retrieval --> RAGChat
+    Retrieval --> GapAnalyzer
+    RAGChat --> Citations
+
+    %% Storage connections
+    DocProcessor --> ProcessedData
+    VectorStore --> VectorDB
+    RawData --> DocProcessor
+
+    %% LLM connections
+    RAGChat --> Ollama
+    Ollama --> OllamaService
+    OllamaService --> DeepSeek
+
+    %% Style definitions
+    classDef ui fill:#f9d5e5,stroke:#333,stroke-width:1px
+    classDef api fill:#eeac99,stroke:#333,stroke-width:1px
+    classDef core fill:#e06377,stroke:#333,stroke-width:1px
+    classDef llm fill:#c83349,stroke:#333,stroke-width:1px
+    classDef storage fill:#5b9aa0,stroke:#333,stroke-width:1px
+    classDef external fill:#d8e2dc,stroke:#333,stroke-width:1px
+
+    %% Apply styles
+    class UI_Upload,UI_Chat,UI_Gap,UI_Patient ui
+    class API_Doc,API_Chat,API_Gap api
+    class DocProcessor,VectorStore,Retrieval,GapAnalyzer,Citations core
+    class Ollama,RAGChat llm
+    class RawData,ProcessedData,VectorDB storage
+    class OllamaService,DeepSeek external
