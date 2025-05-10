@@ -269,8 +269,8 @@ def render_documents_tab():
     st.subheader("Upload Clinical Guidelines")
 
     uploaded_file = st.file_uploader(
-        "Upload clinical guidelines (PDF or HTML)",
-        type=["pdf", "html", "htm"],
+        "Upload clinical guidelines (Word, PDF or HTML)",
+        type=["pdf", "html", "htm", "docx", "doc"],
         help="Upload clinical guidelines in PDF or HTML format"
     )
 

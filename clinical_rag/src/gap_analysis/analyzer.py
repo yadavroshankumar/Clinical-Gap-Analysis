@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 # Load medical NER model
 try:
-    nlp = spacy.load("en_core_sci_md")
+    nlp = spacy.load("en_core_web_md")
     logger.info("Loaded medical NER model for gap analysis")
 except OSError:
     logger.warning("Medical NER model not found. Using default English model")

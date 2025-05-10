@@ -101,10 +101,10 @@ async def upload_document(
 
     # Check file extension
     file_extension = Path(file.filename).suffix.lower()
-    if file_extension not in ['.pdf', '.html', '.htm']:
+    if file_extension not in ['.doc', '.docx', '.pdf', '.html', '.htm']:
         raise HTTPException(
             status_code=400,
-            detail="Only PDF and HTML files are supported"
+            detail="Only Word, PDF and HTML files are supported"
         )
 
     # Save file to raw data directory

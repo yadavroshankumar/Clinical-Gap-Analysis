@@ -79,7 +79,7 @@ class OllamaClient:
             "prompt": prompt,
             "temperature": temperature,
             "num_predict": max_tokens,
-            "raw": True,  # Return raw response
+            # "raw": True,  # Return raw response
         }
 
         if system_prompt:
@@ -96,6 +96,7 @@ class OllamaClient:
     def _generate_complete(self, payload: Dict) -> Dict:
         """Generate complete response (non-streaming)"""
         try:
+            logger.info("Generating response with payload: %s", payload)
             with httpx.Client(timeout=60.0) as client:
                 start_time = time.time()
                 response = client.post(self.generation_endpoint, json=payload)
@@ -105,7 +106,15 @@ class OllamaClient:
                     logger.error(f"Error from Ollama API: {response.status_code} {response.text}")
                     return {"error": f"API error: {response.status_code}", "text": ""}
 
-                result = response.json()
+                # result = response.json()
+                # Split response by newlines and take the last complete JSON object
+                json_responses = [json.loads(line) for line in response.text.strip().split('\n') if line.strip()]
+
+                # Get the final response (last object)
+                if json_responses:
+                    result = json_responses[-1]
+                else:
+                    raise ValueError("No valid JSON response received")
 
                 # Calculate tokens per second
                 elapsed = end_time - start_time
@@ -113,8 +122,11 @@ class OllamaClient:
                 completion_tokens = result.get("eval_count", 0)
                 tokens_per_second = completion_tokens / elapsed if elapsed > 0 else 0
 
+                # Combine all response text if there are multiple objects
+                full_response = "".join(obj.get("response", "") for obj in json_responses)
+
                 return {
-                    "text": result.get("response", ""),
+                    "text": full_response,
                     "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens,
                     "total_tokens": prompt_tokens + completion_tokens,
@@ -122,6 +134,9 @@ class OllamaClient:
                     "tokens_per_second": tokens_per_second,
                 }
 
+        except json.JSONDecodeError as e:
+            logger.error(f"Error parsing JSON response: {e}")
+            return {"error": "Invalid JSON response", "text": ""}
         except Exception as e:
             logger.error(f"Error generating text: {e}")
             return {"error": str(e), "text": ""}

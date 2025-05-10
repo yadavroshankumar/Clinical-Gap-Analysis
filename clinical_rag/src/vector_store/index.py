@@ -45,6 +45,9 @@ class VectorStoreManager:
             secondary_chunking_regex="(?:\r?\n){1,}",
         )
 
+        # Load existing indices
+        self.get_all_indices()
+
     def add_document(self, doc_id: str) -> str:
         """Add a document to the vector store"""
         doc_info = self.document_loader.get_document(doc_id)
@@ -67,7 +70,11 @@ class VectorStoreManager:
         vector_store = ChromaVectorStore(chroma_collection=collection)
         storage_context = StorageContext.from_defaults(vector_store=vector_store)
 
-        # Create index
+        # Create and persist index
+        persist_dir = Path(config.vector_db_path)/collection_name
+        logger.info(f"Creating index for {doc_id} in {persist_dir}")
+        persist_dir.mkdir(exist_ok=True)
+
         index = VectorStoreIndex(
             documents,
             storage_context=storage_context,
@@ -75,7 +82,10 @@ class VectorStoreManager:
             show_progress=True,
         )
 
-        # Save index info
+        # Save index to disk
+        index.storage_context.persist(persist_dir=str(persist_dir))
+
+        # Store index in memory
         self.indices[doc_id] = index
 
         # Save index metadata
@@ -84,6 +94,7 @@ class VectorStoreManager:
             "collection_name": collection_name,
             "filename": doc_info["filename"],
             "num_nodes": len(documents),
+            "persist_dir": str(persist_dir),  # Add persist_dir to metadata
         }
 
         metadata_path = Path(config.vector_db_path) / f"{collection_name}_metadata.json"
@@ -101,6 +112,9 @@ class VectorStoreManager:
 
         # Try to load from disk
         collection_name = f"clinical_guidelines_{doc_id}"
+        persist_dir = Path(config.vector_db_path) / collection_name
+        logger.info(f"Loading index for {doc_id} from disk"'')
+        logger.info(f"persist_dir: {persist_dir}")
 
         try:
             # Check if collection exists
@@ -109,10 +123,14 @@ class VectorStoreManager:
 
             # Create vector store
             vector_store = ChromaVectorStore(chroma_collection=collection)
-            storage_context = StorageContext.from_defaults(vector_store=vector_store)
+            storage_context = StorageContext.from_defaults(
+                vector_store=vector_store,
+                persist_dir=str(Path(config.vector_db_path) / collection_name)
+                                                           )
 
-            # Load index
-            index = load_index_from_storage(
+            # Load index with storage context
+            index = VectorStoreIndex.from_vector_store(
+                vector_store=vector_store,
                 storage_context=storage_context,
                 embed_model=self.embed_model,
             )
@@ -128,6 +146,7 @@ class VectorStoreManager:
         """Get all indices"""
         # Load all collections from disk
         collections = self.chroma_client.list_collections()
+        loaded_indices = {}
 
         for collection_info in collections:
             collection_name = collection_info.name
@@ -138,10 +157,14 @@ class VectorStoreManager:
 
                 if doc_id not in self.indices:
                     try:
-                        self.get_index(doc_id)
+                        index = self.get_index(doc_id)
+                        if index:
+                            loaded_indices[doc_id] = index
                     except Exception as e:
-                        logger.error(f"Error loading index for {doc_id}: {e}")
+                            logger.error(f"Error loading index for {doc_id}: {e}")
 
+        # Update the instance indices with newly loaded ones
+        self.indices.update(loaded_indices)
         return self.indices
 
     def _create_document_nodes(self, doc_info: Dict) -> List[Document]:
@@ -160,7 +183,8 @@ class VectorStoreManager:
                     "section": section["title"],
                     "section_idx": section_idx,
                     "source_path": doc_info["source_path"],
-                    "source_spans": section["source_spans"],
+                    # "source_spans": section["source_spans"],  # Remove source_spans from metadata as it's too large
+                    "span_count": len(section["source_spans"]), # Store only the count of spans if needed
                 }
             )
             documents.append(section_doc)
@@ -178,7 +202,8 @@ class VectorStoreManager:
                         "subsection": subsection["title"],
                         "subsection_idx": subsec_idx,
                         "source_path": doc_info["source_path"],
-                        "source_spans": subsection["source_spans"],
+                        "span_count": len(subsection["source_spans"]),
+                        # "source_spans": subsection["source_spans"],
                     }
                 )
                 documents.append(subsection_doc)

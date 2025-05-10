@@ -27,7 +27,28 @@ The system consists of several components:
 
 - Python 3.8+
 - [Ollama](https://ollama.ai/) for running the DeepSeek-r1 model
+- [Poppler Utilities](https://poppler.freedesktop.org/) for PDF processing
 - 8GB+ RAM recommended
+
+### System Dependencies
+
+You'll need to install the following system packages:
+
+#### For Ubuntu/Debian:
+```bash
+sudo apt-get update
+sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng
+```
+
+#### For macOS:
+```bash
+brew install poppler tesseract
+```
+
+#### For Windows:
+1. Download and install [Poppler for Windows](https://github.com/oschwartz10612/poppler-windows/releases/)
+2. Add the Poppler bin directory to your PATH
+3. Install [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki)
 
 ## Installation
 
@@ -61,7 +82,7 @@ pip install git+https://github.com/yourusername/clinical_rag.git
 ### 3. Download the required SpaCy model
 
 ```bash
-python -m spacy download en_core_sci_md
+python -m spacy download en_core_web_md
 ```
 
 ## Usage

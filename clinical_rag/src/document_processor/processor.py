@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Load medical NER model
 try:
-    nlp = spacy.load("en_core_sci_md")
+    nlp = spacy.load("en_core_web_md")
     logger.info("Loaded medical NER model")
 except OSError:
     logger.warning("Medical NER model not found. Using default English model")
@@ -48,6 +48,8 @@ class DocumentProcessor:
             doc_info = self._process_pdf(file_path, doc_id)
         elif file_path.suffix.lower() in ['.html', '.htm']:
             doc_info = self._process_html(file_path, doc_id)
+        elif file_path.suffix.lower() in ['.doc', '.docx']:
+            doc_info = self._process_word(file_path, doc_id)
         else:
             raise ValueError(f"Unsupported file type: {file_path.suffix}")
 
@@ -61,9 +63,26 @@ class DocumentProcessor:
 
     def _generate_doc_id(self, file_path: Path) -> str:
         """Generate a unique document ID"""
-        filename = file_path.name
+        # Get the filename without extension
+        filename = file_path.stem
+
+        # Clean the filename to only include allowed characters
+        clean_filename = re.sub(r'[^a-zA-Z0-9._-]', '_', filename)
+
+        # Generate hash
         file_hash = hashlib.md5(open(file_path, 'rb').read()).hexdigest()[:10]
-        return f"{filename.split('.')[0]}-{file_hash}"
+
+        # Ensure the ID starts with a letter (Chroma requirement)
+        doc_id = f"doc_{clean_filename}_{file_hash}"
+
+        # Ensure the length is within limits (3-512 characters)
+        if len(doc_id) > 512:
+            # If too long, truncate the filename part while keeping the hash
+            max_filename_length = 500 - len("doc__") - len(file_hash)
+            clean_filename = clean_filename[:max_filename_length]
+            doc_id = f"doc_{clean_filename}_{file_hash}"
+
+        return doc_id
 
     def _process_pdf(self, file_path: Path, doc_id: str) -> Dict:
         """Process PDF document and extract structured information"""
@@ -88,6 +107,46 @@ class DocumentProcessor:
             "doc_id": doc_id,
             "filename": file_path.name,
             "file_type": "pdf",
+            "metadata": metadata,
+            "sections": sections,
+            "clinical_entities": clinical_entities,
+            "source_path": str(file_path)
+        }
+
+    def _process_word(self, file_path: Path, doc_id: str) -> Dict:
+        """Process Word document and extract structured information"""
+        # Use unstructured to partition the Word document
+        from unstructured.partition.doc import partition_doc
+        from unstructured.partition.docx import partition_docx
+
+        # Determine if it's .doc or .docx and use appropriate partitioner
+        if file_path.suffix.lower() == '.docx':
+            elements = partition_docx(
+                filename=str(file_path),
+                extract_images=False,
+            )
+        else:  # .doc file
+            elements = partition_doc(
+                filename=str(file_path),
+                extract_images=False,
+            )
+
+        # Extract basic metadata
+        metadata = {
+            "title": file_path.stem,
+            "file_type": file_path.suffix.lower()[1:],  # Remove the dot from extension
+        }
+
+        # Process elements and extract structured data
+        sections = self._extract_sections(elements)
+
+        # Extract clinical entities
+        clinical_entities = self._extract_clinical_entities(sections)
+
+        return {
+            "doc_id": doc_id,
+            "filename": file_path.name,
+            "file_type": "word",
             "metadata": metadata,
             "sections": sections,
             "clinical_entities": clinical_entities,

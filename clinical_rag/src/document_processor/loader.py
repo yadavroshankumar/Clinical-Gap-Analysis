@@ -51,7 +51,7 @@ class DocumentLoader:
 
         # Process PDF and HTML files
         for file_path in directory.glob("**/*"):
-            if file_path.suffix.lower() in ['.pdf', '.html', '.htm']:
+            if file_path.suffix.lower() in ['.doc', '.docx', '.pdf', '.html', '.htm']:
                 try:
                     doc_id = self.load_document(file_path)
                     doc_ids.append(doc_id)
