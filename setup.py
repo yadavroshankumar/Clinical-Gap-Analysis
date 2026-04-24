@@ -42,7 +42,7 @@ setup(
     },
     python_requires=">=3.8",
     description="A RAG-based system for clinical guidelines",
-    author="Your Name",
-    author_email="your.email@example.com",
-    url="https://github.com/yourusername/clinical_rag",
+    author="Roshan Kumar Yadav",
+    author_email="yadavroshankumar950@gmail.com",
+    url="https://github.com/yourusernameyadavroshankumar/clinical_rag",
 )
